@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Preparación de parcial: GameManager con semáforos</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f1117;--bg3:#1e2130;--card:#1a1d2e;--bd:#2a2d3e;--bd2:#353850;--tx:#e8e6f0;--mu:#8b899a;--ac:#7c6af7;--ac2:#a78bfa;--teal:#2dd4bf;--co:#f87171;--am:#fbbf24;--gr:#34d399;--code:#12141f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font:17px/1.75 'Fraunces',Georgia,serif;padding:calc(48px + env(safe-area-inset-top,0px)) 24px calc(48px + env(safe-area-inset-bottom,0px))}
+main{max-width:900px;margin:0 auto}
+.tag{font:11px 'IBM Plex Mono',monospace;color:var(--ac2);letter-spacing:.12em;text-transform:uppercase}
+h1{font-size:38px;line-height:1.15;margin:8px 0 14px;background:linear-gradient(135deg,var(--tx),var(--ac2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.lead{color:var(--mu);font-style:italic}
+h2{font-size:26px;border-bottom:1px solid var(--bd);padding-bottom:10px;margin:44px 0 18px}
+h3{font:600 12px 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--am);margin:24px 0 10px}
+p{color:var(--mu);margin-bottom:12px;font-size:16px}
+p b,li b{color:var(--tx)}
+code{font-family:'IBM Plex Mono',monospace;font-size:.88em;color:var(--teal)}
+.def{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:12px;padding:18px 24px;margin-bottom:18px}
+.def h4{color:var(--ac2);margin-bottom:6px;font-size:18px}.def p:last-child{margin:0}
+.ex{background:var(--card);border:1px solid var(--bd2);border-radius:12px;padding:18px 24px;margin-bottom:14px}
+.ex .n{font:11px 'IBM Plex Mono',monospace;color:var(--co);letter-spacing:.08em;margin-bottom:4px}
+.ex h4{font-size:18px;margin-bottom:6px}
+ul{padding-left:20px;margin-bottom:10px}li{color:var(--mu);font-size:15.5px;margin-bottom:5px}
+.w{background:var(--code);border:1px solid var(--bd);border-radius:12px;overflow:hidden;margin-bottom:20px}
+.w>div{padding:9px 18px;background:var(--bg3);border-bottom:1px solid var(--bd);font:12px 'IBM Plex Mono',monospace;color:var(--ac2)}
+pre{padding:18px 22px;overflow-x:auto;font:13.2px/1.65 'IBM Plex Mono',monospace;color:#c9c2e8}
+.note{background:#1a1a0f;border:1px solid #3a3010;border-left:4px solid var(--am);border-radius:10px;padding:14px 20px;margin:18px 0;font:13.5px/1.6 'IBM Plex Mono',monospace;color:#c8b96e}
+.note b{color:var(--am)}
+.tw{overflow-x:auto;margin-bottom:20px}
+table{width:100%;min-width:560px;border-collapse:collapse;font:13px/1.5 'IBM Plex Mono',monospace}
+th{background:var(--bg3);color:var(--ac2);padding:10px 14px;text-align:left;border-bottom:2px solid var(--bd2)}
+td{padding:9px 14px;border-bottom:1px solid var(--bd);color:var(--mu);vertical-align:top}
+td:first-child{color:var(--tx);font-weight:600}
+details{background:var(--card);border:1px solid var(--gr);border-radius:12px;padding:14px 22px;margin-bottom:20px}
+summary{cursor:pointer;font:600 13px 'IBM Plex Mono',monospace;color:var(--gr)}
+details[open] summary{margin-bottom:14px}
+</style></head><body><main>
+<div class="tag">Preparación de parcial · Concurrencia</div>
+<h1>Caso de estudio: GameManager</h1>
+<p class="lead">Aplicar hilos, semáforos y locks sobre los recursos de un videojuego. Todo por consola, sin interfaz.</p>
+
+<h2>Enunciado</h2>
+<div class="def"><h4>Contexto</h4><p>Un servidor de videojuego tiene <b>3 slots de partida</b> (solo 3 jugadores pueden estar jugando a la vez). Además, la tienda tiene un <b>stock de 5 pociones</b> compartido. Llegan <b>10 jugadores</b> al mismo tiempo; cada uno primero intenta comprar una poción y luego solicita jugar una partida de duración distinta.</p><p>Cada jugador es un hilo. El <code>GameManager</code> debe garantizar las reglas de abajo.</p></div>
+<h3>Reglas del sistema</h3>
+<ul><li><b>R1.</b> Nunca hay más de 3 partidas activas simultáneamente.</li>
+<li><b>R2.</b> El stock de pociones nunca es negativo y no se venden más de 5.</li>
+<li><b>R3.</b> Las estadísticas (partidas activas, compras exitosas y fallidas) deben quedar consistentes.</li>
+<li><b>R4.</b> El programa principal espera a todos los jugadores antes de imprimir el reporte final.</li></ul>
+
+<h2>Código base (con los defectos)</h2>
+<div class="w"><div>gamemanager_base.py</div><pre>import threading, time
+
+MAX_SLOTS = 3
+stock_pociones = 5
+partidas_activas = 0
+max_simultaneas = 0
+compras_ok = 0
+compras_fallidas = 0
+
+jugadores = [("Ana", 3), ("Beto", 2), ("Carla", 4), ("Dani", 2), ("Eva", 3),
+             ("Fede", 2), ("Gina", 4), ("Hugo", 3), ("Iris", 2), ("Juan", 3)]
+
+def comprar_pocion(nombre):
+    global stock_pociones, compras_ok, compras_fallidas
+    if stock_pociones &gt; 0:
+        time.sleep(0.05)               # simula latencia de la tienda
+        stock_pociones -= 1
+        compras_ok += 1
+        print(f"{nombre} compró una poción (stock: {stock_pociones})")
+    else:
+        compras_fallidas += 1
+        print(f"{nombre} no encontró pociones")
+
+def jugar_partida(nombre, duracion):
+    global partidas_activas, max_simultaneas
+    partidas_activas += 1
+    max_simultaneas = max(max_simultaneas, partidas_activas)
+    print(f"[INICIO] {nombre} (activas: {partidas_activas})")
+    time.sleep(duracion)
+    partidas_activas -= 1
+    print(f"[FIN] {nombre} (activas: {partidas_activas})")
+
+def jugador(nombre, duracion):
+    comprar_pocion(nombre)
+    jugar_partida(nombre, duracion)
+
+hilos = [threading.Thread(target=jugador, args=j) for j in jugadores]
+for h in hilos: h.start()
+for h in hilos: h.join()
+
+print("Stock final:", stock_pociones)
+print("Compras ok / fallidas:", compras_ok, compras_fallidas)
+print("Máximo de partidas simultáneas:", max_simultaneas)</pre></div>
+
+<h2>Actividades</h2>
+<div class="ex"><div class="n">PARTE A · DIAGNÓSTICO</div><h4>Ejecute y explique</h4><p>Ejecute el código varias veces y responda:</p>
+<ul><li>¿Qué valor alcanza <code>max_simultaneas</code> y qué regla viola?</li>
+<li>¿Qué pasa con <code>stock_pociones</code>? Explique el intercalado de hilos que lo permite (revise la línea del <code>if</code> y el <code>sleep</code>).</li>
+<li>Nombre el tipo de problema en cada caso.</li></ul></div>
+<div class="ex"><div class="n">PARTE B · SEMÁFORO</div><h4>Limitar las partidas (R1)</h4><p>Cree un <code>Semaphore(MAX_SLOTS)</code> y haga que <code>jugar_partida</code> adquiera un slot antes de empezar y lo libere siempre, incluso si hay un error.</p></div>
+<div class="ex"><div class="n">PARTE C · LOCKS</div><h4>Proteger datos compartidos (R2, R3)</h4><p>Agregue los locks necesarios. Pregunta clave: ¿el semáforo de la Parte B ya protege <code>partidas_activas</code>? Justifique. Pregunta 2: ¿se puede usar un solo lock para todo? ¿Qué se pierde?</p></div>
+<div class="ex"><div class="n">PARTE D · VERIFICACIÓN</div><h4>Comprobar las reglas</h4><p>Al final del programa, agregue <code>assert</code> para R1, R2 y R3 (ver verificaciones esperadas abajo).</p></div>
+<div class="ex"><div class="n">PARTE E · TEORÍA</div><h4>Deadlock y asyncio</h4><ul>
+<li>Si se agrega un segundo recurso (un lock de "inventario de armas") y algunos jugadores toman primero el lock de pociones y luego el de armas, y otros al revés, ¿qué puede pasar? ¿Cómo se previene?</li>
+<li>Reescriba conceptualmente el caso con <code>asyncio</code>: ¿qué cambia en <code>sleep</code>, en el semáforo y en el lanzamiento de tareas? ¿Sigue siendo necesario un Lock para el stock?</li></ul></div>
+
+<h2>Verificaciones esperadas</h2>
+<div class="tw"><table>
+<tr><th>Variable</th><th>Valor correcto</th></tr>
+<tr><td>max_simultaneas</td><td>≤ 3 (normalmente exactamente 3)</td></tr>
+<tr><td>compras_ok</td><td>5</td></tr>
+<tr><td>compras_fallidas</td><td>5</td></tr>
+<tr><td>stock_pociones</td><td>0 (nunca negativo)</td></tr>
+<tr><td>partidas_activas</td><td>0 al terminar</td></tr>
+<tr><td>compras_ok + compras_fallidas</td><td>10 (un intento por jugador)</td></tr></table></div>
+
+<h2>Rúbrica sugerida</h2>
+<div class="tw"><table>
+<tr><th>Criterio</th><th>Qué se evalúa</th></tr>
+<tr><td>Diagnóstico (A)</td><td>Identifica carrera, violación de capacidad e intercalado concreto</td></tr>
+<tr><td>Semáforo (B)</td><td>Valor inicial correcto, <code>acquire/release</code> con <code>with</code> o <code>try/finally</code></td></tr>
+<tr><td>Locks (C)</td><td>Protege todas las variables compartidas, secciones críticas cortas, distingue lock de semáforo</td></tr>
+<tr><td>Ciclo de vida</td><td>Usa <code>start()</code> en todos los hilos antes de los <code>join()</code></td></tr>
+<tr><td>Teoría (E)</td><td>Explica espera circular y orden de adquisición; entiende el modelo cooperativo de asyncio</td></tr></table></div>
+
+<details><summary>▸ VER SOLUCIÓN (intente primero)</summary>
+<div class="w"><div>gamemanager_solucion.py (cambios sobre el código base)</div><pre>slots = threading.Semaphore(MAX_SLOTS)   # R1: capacidad
+lock_stock = threading.Lock()            # R2: stock y contadores de compra
+lock_stats = threading.Lock()            # R3: partidas_activas y máximo
+
+def comprar_pocion(nombre):
+    global stock_pociones, compras_ok, compras_fallidas
+    with lock_stock:                     # comprobar y modificar = UNA sección crítica
+        if stock_pociones &gt; 0:
+            time.sleep(0.05)             # solo para forzar la carrera en el código base
+            stock_pociones -= 1
+            compras_ok += 1
+            print(f"{nombre} compró una poción (stock: {stock_pociones})")
+        else:
+            compras_fallidas += 1
+            print(f"{nombre} no encontró pociones")
+
+def jugar_partida(nombre, duracion):
+    global partidas_activas, max_simultaneas
+    with slots:                          # bloquea si ya hay 3 jugando
+        with lock_stats:
+            partidas_activas += 1
+            max_simultaneas = max(max_simultaneas, partidas_activas)
+            print(f"[INICIO] {nombre} (activas: {partidas_activas})")
+        time.sleep(duracion)             # la partida ocurre fuera del lock
+        with lock_stats:
+            partidas_activas -= 1
+            print(f"[FIN] {nombre} (activas: {partidas_activas})")
+
+# ... creación de hilos, start y join igual que en el código base ...
+
+assert max_simultaneas &lt;= MAX_SLOTS
+assert stock_pociones == 0 and compras_ok == 5
+assert compras_ok + compras_fallidas == len(jugadores)
+assert partidas_activas == 0
+print("Todas las reglas se cumplen")</pre></div>
+<h3>Respuestas clave</h3>
+<ul><li><b>A:</b> sin control, <code>max_simultaneas</code> llega a 10 (viola R1). En el stock, varios hilos pasan el <code>if</code> con stock &gt; 0 antes de que alguno reste: comprobar-y-actuar no es atómico (<b>condición de carrera</b>), y el stock queda negativo o se venden más de 5.</li>
+<li><b>C:</b> el semáforo solo limita <i>cuántos</i> hilos entran; los 3 que están dentro igual modifican <code>partidas_activas</code> a la vez, por eso hace falta el lock. Un único lock global funcionaría, pero haría que comprar espere a que alguien actualice estadísticas: más contención sin necesidad.</li>
+<li><b>E (deadlock):</b> el hilo 1 tiene pociones y espera armas, el hilo 2 tiene armas y espera pociones: espera circular. Se previene adquiriendo siempre en el mismo orden, o con <code>acquire(timeout=...)</code>.</li>
+<li><b>E (asyncio):</b> <code>async def</code> + <code>await asyncio.sleep()</code>, <code>asyncio.Semaphore(3)</code> con <code>async with</code>, y <code>asyncio.gather()</code> en lugar de start/join. Como no hay <code>await</code> entre comprobar y restar el stock, no habría carrera; si se añadiera un <code>await</code> en medio (como la latencia de la tienda), sí.</li></ul></details>
+
+<div class="note"><b>Preguntas tipo parcial:</b> ¿Qué hace <code>join()</code>? ¿Por qué <code>+=</code> no es atómico? ¿Diferencia entre Lock y Semaphore? ¿Qué pasa si no se llama <code>release()</code>? ¿Cuándo conviene asyncio sobre threading?</div>
+</main></body></html>

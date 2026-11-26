@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Concurrencia en Python: hilos, semáforos y asyncio</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f1117;--bg2:#171a23;--bg3:#1e2130;--card:#1a1d2e;--bd:#2a2d3e;--bd2:#353850;--tx:#e8e6f0;--mu:#8b899a;--ac:#7c6af7;--ac2:#a78bfa;--teal:#2dd4bf;--co:#f87171;--am:#fbbf24;--gr:#34d399;--code:#12141f}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{background:var(--bg);color:var(--tx);font:17px/1.75 'Fraunces',Georgia,serif;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.shell{display:flex}
+nav{width:250px;min-width:250px;background:var(--bg2);border-right:1px solid var(--bd);padding:28px 0;position:sticky;top:0;height:100vh;overflow-y:auto}
+nav h1{font-size:20px;color:var(--ac2);padding:0 24px 18px;border-bottom:1px solid var(--bd);margin-bottom:12px;line-height:1.3}
+nav h1 small{display:block;font:11px 'IBM Plex Mono',monospace;color:var(--mu);margin-top:4px}
+nav a{display:block;padding:8px 24px;font:13px 'IBM Plex Mono',monospace;color:var(--mu);text-decoration:none;border-left:3px solid transparent}
+nav a:hover{color:var(--tx);background:var(--bg3);border-left-color:var(--ac)}
+main{flex:1;padding:52px 48px;max-width:920px;min-width:0}
+.tag{font:11px 'IBM Plex Mono',monospace;color:var(--ac2);letter-spacing:.12em;text-transform:uppercase}
+h2.hero{font-size:40px;line-height:1.15;margin:8px 0 16px;background:linear-gradient(135deg,var(--tx),var(--ac2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.lead{color:var(--mu);font-style:italic;max-width:600px}
+section{margin-top:56px;padding-top:8px}
+h2{font-size:28px;border-bottom:1px solid var(--bd);padding-bottom:12px;margin-bottom:22px}
+h3{font:600 12px 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--am);margin:26px 0 12px}
+p{color:var(--mu);margin-bottom:12px;font-size:16px}
+p b,li b{color:var(--tx)}
+code{font-family:'IBM Plex Mono',monospace;font-size:.88em;color:var(--teal)}
+.def{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:12px;padding:18px 24px;margin-bottom:18px}
+.def h4{color:var(--ac2);margin-bottom:6px;font-size:18px}
+.def p{margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:18px}
+.c{background:var(--bg3);border:1px solid var(--bd);border-radius:10px;padding:14px 16px}
+.c h4{font:600 13px 'IBM Plex Mono',monospace;color:var(--teal);margin-bottom:6px}
+.c p{font:13.5px/1.5 'IBM Plex Mono',monospace;margin:0}
+.c.r h4{color:var(--co)}
+.w{background:var(--code);border:1px solid var(--bd);border-radius:12px;overflow:hidden;margin-bottom:22px}
+.w>div{padding:9px 18px;background:var(--bg3);border-bottom:1px solid var(--bd);font:12px 'IBM Plex Mono',monospace;color:var(--ac2)}
+pre{padding:18px 22px;overflow-x:auto;font:13.2px/1.65 'IBM Plex Mono',monospace;color:#c9c2e8}
+.note{background:#1a1a0f;border:1px solid #3a3010;border-left:4px solid var(--am);border-radius:10px;padding:14px 20px;margin:18px 0;font:13.5px/1.6 'IBM Plex Mono',monospace;color:#c8b96e}
+.note b{color:var(--am)}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 20px;font:13px 'IBM Plex Mono',monospace}
+.flow span{background:var(--tag,#1e1a3a);border:1px solid var(--ac);color:var(--ac2);padding:6px 14px;border-radius:20px}
+.flow i{color:var(--mu);font-style:normal}
+.tw{overflow-x:auto;margin-bottom:24px}
+table{width:100%;min-width:720px;border-collapse:collapse;font:13px/1.5 'IBM Plex Mono',monospace}
+th{background:var(--bg3);color:var(--ac2);padding:11px 14px;text-align:left;border-bottom:2px solid var(--bd2);font-size:12px}
+td{padding:10px 14px;border-bottom:1px solid var(--bd);color:var(--mu);vertical-align:top}
+td:first-child{color:var(--tx);font-weight:600}
+tr:hover td{background:var(--bg3)}
+ul{padding-left:20px;margin-bottom:12px}li{color:var(--mu);font-size:15.5px;margin-bottom:5px}
+@media(max-width:800px){nav{display:none}main{padding:28px 18px}h2.hero{font-size:28px}}
+</style></head><body><div class="shell">
+<nav><h1>Concurrencia<small>Python · hilos · semáforos · asyncio</small></h1>
+<a href="#hilos">1 · Hilos y su ciclo de vida</a><a href="#problema">2 · La estación de carga</a><a href="#fallas">3 · Problemas clásicos</a><a href="#solu">4 · Soluciones</a><a href="#semaforo">5 · Semáforo aplicado</a><a href="#asyncio">6 · asyncio</a><a href="#tabla">7 · Tabla comparativa</a></nav>
+<main>
+<div class="tag">Preparación de examen</div>
+<h2 class="hero">Concurrencia en Python</h2>
+<p class="lead">Hilos, recursos compartidos, semáforos y asyncio, explicados sobre un mismo ejemplo: la estación de carga de vehículos eléctricos.</p>
+
+<section id="hilos"><h2>1 · Hilos y su ciclo de vida</h2>
+<div class="def"><h4>¿Qué es un hilo?</h4><p>Una línea de ejecución dentro de un proceso. Todos los hilos del proceso <b>comparten memoria</b> (variables globales, objetos), y de ahí nacen casi todos los problemas de concurrencia. <b>Concurrencia</b> = varias tareas progresando de forma intercalada; no implica ejecución simultánea real.</p></div>
+<div class="flow"><span>Nuevo</span><i>→ start() →</i><span>Listo</span><i>⇄</i><span>Ejecutando</span><i>⇄ sleep/lock/IO ⇄</i><span>Bloqueado</span><i>→</i><span>Terminado</span></div>
+<div class="grid">
+<div class="c"><h4>Thread(target, args)</h4><p>Crea el objeto. Todavía no corre: estado Nuevo.</p></div>
+<div class="c"><h4>start()</h4><p>Pide al SO programar el hilo; ejecuta <code>target</code> en paralelo con quien lo llamó. Se llama una sola vez.</p></div>
+<div class="c"><h4>join()</h4><p>El hilo que llama <b>espera</b> a que el otro termine. Sin join, el programa principal puede seguir (o acabar) antes.</p></div>
+<div class="c"><h4>sleep / acquire</h4><p>El hilo pasa a Bloqueado y libera la CPU hasta que pase el tiempo o consiga el recurso.</p></div></div>
+<div class="note"><b>GIL:</b> en CPython solo un hilo ejecuta bytecode a la vez. Los hilos sí ayudan cuando hay <b>espera</b> (I/O, <code>sleep</code>, red), porque esperando liberan el GIL. Para cálculo pesado se usa <code>multiprocessing</code>. Aun con GIL hay condiciones de carrera: el GIL no vuelve atómico un <code>+=</code>.</div></section>
+
+<section id="problema"><h2>2 · La estación de carga (MultiThreading1.py)</h2>
+<p>Diez vehículos (hilos) llaman a <code>cargar_sin_control</code>. La variable global <code>estaciones_en_uso</code> cuenta cuántos cargan a la vez. Patrón del código: crear hilos y <code>start()</code> en un ciclo, luego <code>join()</code> en otro ciclo.</p>
+<div class="w"><div>Estructura del código original</div><pre>for nombre, tiempo in vehiculos:
+    hilo = threading.Thread(target=cargar_sin_control, args=(nombre, tiempo))
+    hilos.append(hilo)
+    hilo.start()          # los 10 arrancan casi al mismo tiempo
+
+for hilo in hilos:
+    hilo.join()           # main espera a los 10 antes de medir el tiempo total</pre></div>
+<div class="grid">
+<div class="c r"><h4>Problema 1: sin límite</h4><p>"Estaciones activas" llega a 10. El recurso físico (p. ej. 3 estaciones) se desborda: se viola una regla del negocio.</p></div>
+<div class="c r"><h4>Problema 2: carrera</h4><p><code>estaciones_en_uso += 1</code> son 3 pasos: leer, sumar, escribir. Si dos hilos leen el mismo valor, se pierde una actualización.</p></div>
+<div class="c"><h4>Tiempo total</h4><p>≈ 4 s (el vehículo más lento), porque todos cargan a la vez. Con 3 estaciones sería mucho mayor: eso es lo correcto.</p></div></div>
+<h3>Por qué <code>+=</code> no es seguro</h3>
+<div class="w"><div>Intercalado posible (estaciones_en_uso = 5)</div><pre>Hilo A: lee 5
+Hilo B: lee 5          # lee antes de que A escriba
+Hilo A: escribe 6
+Hilo B: escribe 6      # debía ser 7 → actualización perdida</pre></div>
+<p>En esta práctica el <code>print</code> y el <code>sleep</code> hacen que el efecto sea más visible; el contador puede quedar inconsistente (por ejemplo, terminar distinto de 0).</p></section>
+
+<section id="fallas"><h2>3 · Problemas clásicos</h2>
+<div class="grid">
+<div class="c r"><h4>Condición de carrera</h4><p>El resultado depende del orden en que se intercalan los hilos. Causa: acceso no sincronizado a datos compartidos.</p></div>
+<div class="c r"><h4>Inconsistencia</h4><p>Estado final inválido: contadores erróneos, stock negativo, reglas violadas (más vehículos que estaciones).</p></div>
+<div class="c r"><h4>Sección crítica</h4><p>Bloque que toca el recurso compartido y debe ejecutarse por un hilo (o N hilos) a la vez. Exclusión mutua.</p></div>
+<div class="c r"><h4>Deadlock</h4><p>Hilos esperando locks que otro tiene, en círculo. Nadie avanza. Condiciones: exclusión mutua, retener y esperar, no apropiación, espera circular.</p></div>
+<div class="c r"><h4>Starvation</h4><p>Un hilo nunca obtiene el recurso porque otros siempre se le adelantan.</p></div>
+<div class="c r"><h4>Livelock</h4><p>Los hilos se mueven (reintentan, ceden) pero no progresan.</p></div></div>
+<div class="w"><div>Deadlock mínimo: orden inverso de locks</div><pre>lock_a, lock_b = threading.Lock(), threading.Lock()
+
+def hilo1():
+    with lock_a:
+        time.sleep(0.1)
+        with lock_b: pass     # espera a lock_b (lo tiene hilo2)
+
+def hilo2():
+    with lock_b:
+        time.sleep(0.1)
+        with lock_a: pass     # espera a lock_a (lo tiene hilo1)
+
+# Prevención: adquirir siempre en el mismo orden (a y luego b),
+# o usar acquire(timeout=...) y reintentar.</pre></div></section>
+
+<section id="solu"><h2>4 · Mecanismos de solución</h2>
+<div class="grid">
+<div class="c"><h4>Lock (mutex)</h4><p>Un solo hilo dentro. Protege un dato: <code>with lock: contador += 1</code>.</p></div>
+<div class="c"><h4>RLock</h4><p>Lock reentrante: el mismo hilo puede adquirirlo varias veces.</p></div>
+<div class="c"><h4>Semaphore(N)</h4><p>Contador de permisos: hasta N hilos dentro. Limita acceso a un recurso con capacidad N.</p></div>
+<div class="c"><h4>Event</h4><p>Bandera: unos hilos esperan <code>wait()</code> hasta que otro hace <code>set()</code>.</p></div>
+<div class="c"><h4>Condition</h4><p>Esperar hasta que se cumpla una condición (<code>wait/notify</code>). Base de productor-consumidor.</p></div>
+<div class="c"><h4>Queue</h4><p>Cola segura entre hilos. Evita compartir variables: se pasan mensajes.</p></div></div>
+<div class="note"><b>Regla de oro:</b> Lock = "uno a la vez". Semaphore = "como máximo N a la vez". Un Lock es un semáforo con valor 1 (con la diferencia de que el lock tiene dueño).</div></section>
+
+<section id="semaforo"><h2>5 · Semáforo aplicado a la estación</h2>
+<p>En <code>Semaphores.py</code> la sala de lectura admite 4 personas: <code>acquire()</code> al entrar, <code>release()</code> al salir (en <code>finally</code>, para liberar aunque haya error). Es el mismo problema que la estación: <b>recurso con capacidad limitada</b>. Hay que cambiar "sala" por "estaciones" y "lector" por "vehículo".</p>
+<div class="w"><div>estacion_con_semaforo.py</div><pre>import threading, time
+
+ESTACIONES = 3
+estaciones = threading.Semaphore(ESTACIONES)   # permisos disponibles
+lock_contador = threading.Lock()               # protege el contador
+en_uso = 0
+maximo = 0
+
+def cargar(nombre, tiempo):
+    global en_uso, maximo
+    with estaciones:                           # acquire() ... release() automático
+        with lock_contador:
+            en_uso += 1
+            maximo = max(maximo, en_uso)
+            print(f"[INICIO] {nombre} (activas: {en_uso})")
+        time.sleep(tiempo)                     # carga fuera del lock
+        with lock_contador:
+            en_uso -= 1
+            print(f"[FIN] {nombre} (activas: {en_uso})")
+
+hilos = [threading.Thread(target=cargar, args=v) for v in vehiculos]
+for h in hilos: h.start()
+for h in hilos: h.join()
+print("Máximo simultáneo:", maximo)            # nunca supera 3</pre></div>
+<div class="grid">
+<div class="c"><h4>El semáforo resuelve</h4><p>El límite de capacidad: los vehículos 4 a 10 quedan bloqueados en <code>acquire()</code> hasta que alguien libere.</p></div>
+<div class="c"><h4>El Lock resuelve</h4><p>La carrera sobre <code>en_uso</code>. El semáforo <b>no</b> protege la variable; son dos problemas distintos.</p></div>
+<div class="c"><h4>Cuidado</h4><p>No poner el <code>sleep</code> dentro del lock del contador: se serializaría la carga. La sección crítica debe ser corta.</p></div></div>
+<p>Variantes: <code>BoundedSemaphore</code> lanza error si se hace <code>release()</code> de más. Si el hilo olvida liberar (sin <code>finally</code>/<code>with</code>), los permisos se pierden y el sistema termina colgado.</p></section>
+
+<section id="asyncio"><h2>6 · asyncio: concurrencia cooperativa</h2>
+<div class="def"><h4>Idea</h4><p><b>Un solo hilo</b> y un <b>event loop</b> que alterna entre corrutinas. Una corrutina (<code>async def</code>) corre hasta un <code>await</code>; ahí cede el control y el loop ejecuta otra. Funciona para tareas que <b>esperan</b> (red, archivos, temporizadores), no para cálculo pesado.</p></div>
+<div class="w"><div>estacion_asyncio.py</div><pre>import asyncio
+
+async def cargar(nombre, tiempo, estaciones):
+    async with estaciones:                       # semáforo asíncrono
+        print(f"[INICIO] {nombre}")
+        await asyncio.sleep(tiempo)              # cede el control al loop
+        print(f"[FIN] {nombre}")
+
+async def main():
+    estaciones = asyncio.Semaphore(3)
+    tareas = [cargar(n, t, estaciones) for n, t in vehiculos]
+    await asyncio.gather(*tareas)                # lanza todas y espera
+
+asyncio.run(main())</pre></div>
+<div class="grid">
+<div class="c"><h4>Qué resuelve</h4><p>Miles de esperas simultáneas con poca memoria (sin un hilo por tarea) y sin cambios de contexto del SO.</p></div>
+<div class="c"><h4>Carreras</h4><p>Menos frecuentes: solo hay cambio de tarea en los <code>await</code>. Pero una secuencia leer-await-escribir sobre un dato compartido sí puede fallar.</p></div>
+<div class="c r"><h4>Trampa común</h4><p>Usar <code>time.sleep()</code> o código bloqueante dentro de una corrutina: congela todo el loop. Se usa <code>await asyncio.sleep()</code>.</p></div></div></section>
+
+<section id="tabla"><h2>7 · Tabla comparativa</h2>
+<div class="tw"><table>
+<tr><th>Método</th><th>Ventajas</th><th>Desventajas</th><th>Problema que resuelve</th><th>Cuándo usarlo</th></tr>
+<tr><td>threading (sin sincronizar)</td><td>Simple, rápido de escribir, comparte memoria</td><td>Carreras, inconsistencias</td><td>Ninguno: crea el problema</td><td>Solo tareas independientes que no comparten datos</td></tr>
+<tr><td>Lock / RLock</td><td>Exclusión mutua sencilla</td><td>Riesgo de deadlock; serializa; olvidar liberar</td><td>Condición de carrera en un dato</td><td>Contadores, listas, saldos, stock</td></tr>
+<tr><td>Semaphore(N)</td><td>Limita concurrencia a N; modela capacidad</td><td>No protege datos por sí solo; permisos perdidos si no se libera</td><td>Sobrecarga de un recurso con capacidad (estaciones, conexiones)</td><td>Pools de recursos, límite de accesos, throttling</td></tr>
+<tr><td>Event / Condition</td><td>Coordinación por señales y estados</td><td>Más difícil de razonar; señales perdidas</td><td>Esperar a que ocurra algo (sincronización)</td><td>Productor-consumidor, arranque coordinado</td></tr>
+<tr><td>Queue</td><td>Thread-safe; sin variables compartidas</td><td>Copia/paso de mensajes; diseño distinto</td><td>Comunicación segura entre hilos</td><td>Productor-consumidor, workers</td></tr>
+<tr><td>multiprocessing</td><td>Paralelismo real, evita el GIL</td><td>Más memoria, comunicación costosa (IPC)</td><td>Tareas CPU-bound</td><td>Cálculo pesado, procesamiento de datos</td></tr>
+<tr><td>asyncio</td><td>Muy ligero, miles de tareas, pocas carreras</td><td>Todo el código debe ser async; un bloqueo congela todo</td><td>Muchas esperas de I/O</td><td>Servidores, APIs, scraping, muchas conexiones</td></tr>
+</table></div></section>
+</main></div></body></html>
